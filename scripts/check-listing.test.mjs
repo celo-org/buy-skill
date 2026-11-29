@@ -54,26 +54,31 @@ const v2 = (accepts, extra = {}) => ({
   header: Buffer.from(JSON.stringify({ x402Version: 2, accepts, ...extra })).toString('base64'),
 });
 
-const issue = (over = {}) => {
-  const answers = {
-    Origin: 'https://api.example.com',
-    'What it does, for an agent deciding whether to call it': 'Live FX rates.',
-    'Paid routes': 'GET /rates',
-    'Networks you accept': 'Celo mainnet (eip155:42220)',
-    'Tokens you accept': 'USDC',
-    'Contact (optional)': '_No response_',
-    ...over,
+  const issue = (over = {}) => {
+    const answers = {
+      Origin: 'https://api.example.com',
+      'What it does, for an agent deciding whether to call it': 'Live FX rates.',
+      'Paid routes': 'GET /rates',
+      'Networks you accept': 'Celo mainnet (eip155:42220)',
+      'Tokens you accept': 'USDT, USDC, USAT, wARS, wCOP, wBRL, cNGN',
+      'Contact (optional)': '_No response_',
+      ...over,
+    };
+    return Object.entries(answers)
+      .map(([label, answer]) => `### ${label}\n\n${answer}\n`)
+      .join('\n');
   };
-  return Object.entries(answers)
-    .map(([label, answer]) => `### ${label}\n\n${answer}\n`)
-    .join('\n');
-};
 
 describe('parseForm', () => {
   it('reads a rendered issue form and treats "_No response_" as empty', () => {
     const form = parseForm(issue());
     assert.equal(form.Origin, 'https://api.example.com');
     assert.equal(form['Contact (optional)'], '');
+  });
+
+  it('parses the correct tokens you accept', () => {
+    const form = parseForm(issue());
+    assert.equal(form['Tokens you accept'], 'USDT, USDC, USAT, wARS, wCOP, wBRL, cNGN');
   });
 });
 
