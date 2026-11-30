@@ -30,6 +30,10 @@ heuristic screening layer, not a guarantee that text is safe.
 
 Data from: the seller's own rule-based computation. No upstream data provider is used.
 
+The text to scan travels in the URL, to a third party, and the seller's terms do not say
+whether it is stored or logged. Send only text the user agreed to share. Strip personal
+data, credentials and secrets first, and do not send whole emails or private documents.
+
 ## Buying it
 
 Quote the exact request, with the text URL-encoded in the query string:
