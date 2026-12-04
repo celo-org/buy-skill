@@ -2,7 +2,7 @@
 name: penny/celo-fx-quote
 title: Celo stablecoin FX quotes from live Textile FX rates (x402)
 description: Ask for a conversion (e.g. 10 USDT to NGN, 100 USDT to wARS) and get the rate, the converted amount and the route, priced from Textile FX's live Celo tickers. 0.001 USDC or USDT per call. Use it to price a local-currency payout or an FX swap on Celo before executing it.
-category: data
+category: finance
 stage: experimental
 aliases: [fx, fx-rate, exchange-rate, stablecoin-fx, textile, corridor, ngn, ars, brl, mxn, cop]
 service_url: https://penny-celo-fx.netlify.app/api/quote?from=USDT&to=NGN&amount=10
