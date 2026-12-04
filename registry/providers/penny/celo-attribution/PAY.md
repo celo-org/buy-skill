@@ -5,7 +5,7 @@ description: Give it a Celo mainnet tx hash and get back whether the tx carries 
 category: data
 stage: experimental
 aliases: [erc-8021, attribution, builder-code, tx-tag, data-suffix, celo-tx]
-service_url: https://penny-celo-fx.netlify.app/api/attribution
+service_url: https://penny-celo-fx.netlify.app/api/attribution?tx=0x615226a3b32a677d41d47a1858da960e976449b8877617cd2cc7521b6fa31389
 payment:
   schemes: [exact]
   networks: [celo]
@@ -40,4 +40,4 @@ An untagged tx returns `tagged: false` and empty `codes`. For a tag inside an ER
 
 ## Failures
 
-A malformed `tx` gets `400` before any payment is asked. A hash not found on Celo mainnet returns `404` after payment; an RPC failure returns `502`. For a failed paid call, open an issue with the settle tx hash, request URL and time; verified failures are refunded to the paying address.
+A malformed `tx` gets `400` before any payment is asked. A hash not found on Celo mainnet returns `404` and an RPC failure returns `502`; neither is charged, because the `exact` payment is settled only after a successful (2xx) response, so a signed payment for a 4xx/5xx answer is never submitted. For a failed paid call, open an issue with the settle tx hash, request URL and time; verified failures are refunded to the paying address.
