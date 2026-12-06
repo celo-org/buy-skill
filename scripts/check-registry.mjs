@@ -21,7 +21,8 @@
  *
  *        node scripts/check-registry.mjs <registry dir> --all [summary.md]
  *   Quotes every entry in `<registry dir>` as it stands, for the scheduled run:
- *   a seller's price or tokens can move after the entry merged.
+ *   a seller's price or tokens can move after the entry merged. A seller that
+ *   gives no 402 is asked once more before the run fails.
  */
 
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
@@ -38,6 +39,8 @@ const SEGMENT = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const MAX_BYTES = 16 * 1024;
 const MAX_DESCRIPTION = 500;
 const MAX_ENTRIES = 10;
+/** How long the scheduled run waits before it asks a seller that gave no 402 again. */
+const RETRY_PAUSE_MS = 30_000;
 export const NOTICE = '> Experimental listing:';
 /** Files a maintainer keeps next to the entries. A change to one is not an entry. */
 const DOCS = new Set(['registry/README.md', 'registry/LISTING.md']);
@@ -76,21 +79,36 @@ export function exampleCaps(body, serviceUrl) {
   return caps;
 }
 
+/** The order buy takes tokens in when a payment names none: USDC, then the others. */
+const ORDER = ['USDC', 'USDT', 'USAT'];
+
 /**
- * The examples that cannot work as written: the cap is below what the 402
- * asks. An example that names a token is held to that token's price; one that
- * does not is held to the cheapest listed token, so it fails only when no
- * token the entry lists could pay within the cap.
+ * The examples that cannot work as written. `offers` is every Celo offer in
+ * the 402 that buy can pay, and `listed` the tokens the entry lists.
+ *
+ * An example that names a token is held to that token's price, and fails when
+ * the entry does not list the token or the 402 has no offer in it. One that
+ * names none is held to the offer buy would take: USDC when the 402 has it,
+ * otherwise the next token in `ORDER`. buy moves to another token only when
+ * the wallet cannot cover the first, so a cap that fits a cheaper token alone
+ * does not make the example work.
  */
-export function capProblems(caps, offers) {
+export function capProblems(caps, offers, listed = offers.map((offer) => offer.symbol)) {
   const problems = [];
+  const offered = (symbol) => offers.find((offer) => offer.symbol === symbol);
   for (const { cap, token } of caps) {
-    const held = offers.filter((offer) => (token ? offer.symbol === token : true));
-    if (held.length === 0) continue;
-    const cheapest = held.reduce((a, b) => (units(b.price) < units(a.price) ? b : a));
-    if (units(cap) < units(cheapest.price)) {
+    if (token && !(listed.includes(token) && offered(token))) {
       problems.push(
-        `the example pays with \`--max-amount ${cap}\` and the 402 asks ${cheapest.price} ${cheapest.symbol}, so buy would refuse it at the cap`,
+        `the example pays with \`--token ${token}\`, and the 402 has no ${token} offer that the entry lists`,
+      );
+      continue;
+    }
+    const held = token ? offered(token) : ORDER.map(offered).find(Boolean);
+    // No payable offer at all: every listed token already has its failing row.
+    if (!held) continue;
+    if (units(cap) < units(held.price)) {
+      problems.push(
+        `the example pays with \`--max-amount ${cap}\` and the 402 asks ${held.price} ${held.symbol}, so buy would refuse it at the cap`,
       );
     }
   }
@@ -203,8 +221,24 @@ export function compareWithBase(content, baseContent, fqn) {
  * entry whose base copy cannot be read is checked as if it were new. An entry
  * of kind `listed` is one already merged, quoted again by the scheduled run.
  * `limit` is how many entries one run quotes.
+ *
+ * `retries` is how many more times an entry is asked when the answer holds no
+ * offer buy can pay: the seller is down, or the 402 cannot be read. The
+ * scheduled run asks once more, so one bad minute does not turn it red. The
+ * last answer is the one reported, so an entry that keeps failing still fails.
+ * A 402 that was read and lacks a listed token is not asked again.
  */
-export async function checkRegistry(changes, { read, readBase, request = probe, limit = MAX_ENTRIES }) {
+export async function checkRegistry(
+  changes,
+  {
+    read,
+    readBase,
+    request = probe,
+    limit = MAX_ENTRIES,
+    retries = 0,
+    pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  },
+) {
   const results = [];
   const add = (ok, entry, detail) => results.push({ ok, entry, detail });
   let quoted = 0;
@@ -246,8 +280,15 @@ export async function checkRegistry(changes, { read, readBase, request = probe, 
       add(false, fqn, 'too many entries in one pull request to quote; split it');
       continue;
     }
-    // One unpaid request per entry: every claimed token is judged from the same 402.
-    const challenge = readChallenge(await request(entry.origin, entry.route));
+    // Every claimed token is judged from the same 402: one unpaid request, or
+    // one more when the first answer held no offer and the run allows it.
+    let challenge = readChallenge(await request(entry.origin, entry.route));
+    let asked = 1;
+    for (; asked <= retries && challenge.offers.length === 0; asked++) {
+      await pause(RETRY_PAUSE_MS);
+      challenge = readChallenge(await request(entry.origin, entry.route));
+    }
+    const again = asked > 1 && challenge.offers.length === 0 ? `, asked ${asked} times` : '';
     const offers = new Map(challenge.offers.map((offer) => [offer.symbol, offer]));
     for (const asset of entry.assets) {
       const offer = offers.get(asset);
@@ -255,11 +296,10 @@ export async function checkRegistry(changes, { read, readBase, request = probe, 
         add(true, fqn, `${asset}: the 402 asks ${offer.price} on Celo and buy can pay it`);
       } else {
         const why = challenge.problems[0] ?? 'the 402 has no payable Celo offer in this token';
-        add(false, fqn, `${asset}: ${why}`);
+        add(false, fqn, `${asset}: ${why}${again}`);
       }
     }
-    const listed = challenge.offers.filter((offer) => entry.assets.includes(offer.symbol));
-    for (const problem of capProblems(entry.caps, listed)) add(false, fqn, problem);
+    for (const problem of capProblems(entry.caps, challenge.offers, entry.assets)) add(false, fqn, problem);
   }
   return results;
 }
@@ -287,7 +327,7 @@ export function summary(results) {
   return [
     '### Registry check',
     '',
-    'One unpaid request per entry, and the price in each row is what the 402 asked. Nothing was signed or paid, and passing does not list the service: a maintainer reviews and merges.',
+    'One unpaid request per entry, or two in the daily run when the first got no 402. The price in each row is what the 402 asked. Nothing was signed or paid, and passing does not list the service: a maintainer reviews and merges.',
     '',
     '| Result | Entry | What the check found |',
     '|---|---|---|',
@@ -318,7 +358,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const read = reader(registryDir);
   const readBase = !all && baseRegistryDir && existsSync(baseRegistryDir) ? reader(baseRegistryDir) : undefined;
   const changes = all ? listedEntries(registryDir) : changedEntries(readFileSync(changesFile, 'utf8'));
-  const results = await checkRegistry(changes, { read, readBase, limit: all ? Infinity : MAX_ENTRIES });
+  const results = await checkRegistry(changes, {
+    read,
+    readBase,
+    limit: all ? Infinity : MAX_ENTRIES,
+    retries: all ? 1 : 0,
+  });
   const text = summary(results);
   process.stdout.write(text);
   if (summaryFile) writeFileSync(summaryFile, text);

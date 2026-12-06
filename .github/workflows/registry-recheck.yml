@@ -6,7 +6,9 @@
 # story. This run asks each listed URL for its 402 again, unpaid, and goes red
 # when an entry no longer matches: the URL does not answer 402, a listed token
 # is no longer offered on Celo, or the entry's own `--max-amount` example is
-# below what the 402 asks.
+# below what the 402 asks. A seller that gives no 402 is asked once more half
+# a minute later, inside the script, so only that seller is asked twice; if
+# the second answer is no better the run still goes red.
 #
 # It reports and nothing else. No entry is edited or removed here: a
 # maintainer reads the summary and takes it up with the seller.

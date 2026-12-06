@@ -100,6 +100,7 @@ Title: `list <org>/<name>`. In the description, answer these, since a maintainer
 - **ERC-8004 agent id on Celo**, if you have one.
 
 The `registry check` job then quotes the entry and reports in its summary, with the price your
-402 asked. A `buy curl --max-amount` example for `service_url` has to cover that price.
+402 asked. A `buy curl --max-amount` example for `service_url` has to cover that price: the
+USDC price when the example names no token and your 402 offers USDC, since buy pays USDC first.
 Passing the check does not list the service: a maintainer reviews and merges, and the entry
 reaches agents at the gateway's next deploy.
