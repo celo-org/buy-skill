@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { parsePayDoc } from '@celo/buy-registry';
-import { NOTICE, RESERVED, changedEntries, checkRegistry, compareWithBase, readEntry, summary } from './check-registry.mjs';
+import {
+  NOTICE,
+  RESERVED,
+  capProblems,
+  changedEntries,
+  checkRegistry,
+  compareWithBase,
+  exampleCaps,
+  listedEntries,
+  readEntry,
+  summary,
+} from './check-registry.mjs';
 
 const USDC = '0xcebA9300f2b948710d2653dD7B07f33A8B32118C';
 const USAT = '0xD2ab3C9A02DBBAB236BfEC45D1d755DF4267F771';
@@ -25,7 +38,7 @@ const challenge = (...accepts) => ({
 const usdc = offer(USDC, { name: 'USDC', version: '2' });
 const usat = offer(USAT, { name: 'Tether America USD', version: '1' });
 
-const payDoc = ({ fqn = 'late/seller', extra = 'stage: experimental\n', assets = 'USDC, USAT', url = 'https://api.example.com/rates', notice = `${NOTICE} an early-stage third-party seller.` } = {}) => `---
+const payDoc = ({ fqn = 'late/seller', extra = 'stage: experimental\n', assets = 'USDC, USAT', url = 'https://api.example.com/rates', notice = `${NOTICE} an early-stage third-party seller.`, body = 'Body.' } = {}) => `---
 name: ${fqn}
 title: Late Seller
 description: Rates for agents.
@@ -41,7 +54,7 @@ payment:
 
 ${notice}
 
-Body.
+${body}
 `;
 
 describe('changedEntries', () => {
@@ -232,6 +245,245 @@ describe('checkRegistry', () => {
       },
     });
     assert.deepEqual(results.map((r) => [r.ok, r.detail]), [[false, 'the file cannot be read']]);
+  });
+});
+
+describe('the quoted price', () => {
+  const added = [{ kind: 'added', fqn: 'late/seller', org: 'late' }];
+  const pay = (cap, rest = "'https://api.example.com/rates?pair=usd-ngn'") =>
+    `\`\`\`sh\nbuy curl --max-amount ${cap} ${rest}\n\`\`\``;
+  const check = (body, ...accepts) =>
+    checkRegistry(added, { read: () => payDoc({ body }), request: async () => challenge(...accepts) });
+
+  it('shows what the 402 asks, per token, in the passing row', async () => {
+    const results = await check('Body.', usdc, { ...usat, maxAmountRequired: '25000' });
+    assert.deepEqual(results.map((r) => [r.ok, r.detail]), [
+      [true, 'USDC: the 402 asks 0.01 on Celo and buy can pay it'],
+      [true, 'USAT: the 402 asks 0.025 on Celo and buy can pay it'],
+    ]);
+    assert.match(summary(results), /the 402 asks 0\.025 on Celo/);
+  });
+
+  it('fails an example whose --max-amount is below the quote, and names both numbers', async () => {
+    const results = await check(pay('0.001'), usdc, usat);
+    assert.deepEqual(results.filter((r) => !r.ok).map((r) => r.detail), [
+      'the example pays with `--max-amount 0.001` and the 402 asks 0.01 USDC, so buy would refuse it at the cap',
+    ]);
+  });
+
+  it('passes the same example at the quoted amount, however the number is written', async () => {
+    for (const cap of ['0.01', '0.010', '0.02', '1']) {
+      const results = await check(pay(cap), usdc, usat);
+      assert.deepEqual(results.map((r) => r.ok), [true, true], cap);
+    }
+  });
+
+  it('compares exactly, with no rounding', async () => {
+    const results = await check(pay('0.009999'), usdc, usat);
+    assert.equal(results.filter((r) => !r.ok).length, 1);
+  });
+
+  it('holds an example that names a token to that token', async () => {
+    const dearUsat = { ...usat, maxAmountRequired: '20000' };
+    const named = await check(pay('0.01', "--token USAT 'https://api.example.com/rates'"), usdc, dearUsat);
+    assert.deepEqual(named.filter((r) => !r.ok).map((r) => r.detail), [
+      'the example pays with `--max-amount 0.01` and the 402 asks 0.02 USAT, so buy would refuse it at the cap',
+    ]);
+    const covered = await check(pay('0.02', "--token USAT 'https://api.example.com/rates'"), usdc, dearUsat);
+    assert.deepEqual(covered.map((r) => r.ok), [true, true]);
+  });
+
+  it('holds an example that names no token to USDC, which buy pays first, wherever the offer sits', async () => {
+    const dearUsat = { ...usat, maxAmountRequired: '20000' };
+    for (const accepts of [[usdc, dearUsat], [dearUsat, usdc]]) {
+      const results = await check(pay('0.01'), ...accepts);
+      assert.deepEqual(results.map((r) => r.ok), [true, true]);
+    }
+    const dearUsdc = { ...usdc, maxAmountRequired: '20000' };
+    for (const accepts of [[dearUsdc, usat], [usat, dearUsdc]]) {
+      const results = await check(pay('0.01'), ...accepts);
+      assert.deepEqual(results.filter((r) => !r.ok).map((r) => r.detail), [
+        'the example pays with `--max-amount 0.01` and the 402 asks 0.02 USDC, so buy would refuse it at the cap',
+      ]);
+    }
+  });
+
+  it('holds it to the next token when the 402 has no USDC offer', async () => {
+    const usatOnly = (cap) =>
+      checkRegistry(added, {
+        read: () => payDoc({ assets: 'USAT', body: pay(cap) }),
+        request: async () => challenge({ ...usat, maxAmountRequired: '20000' }),
+      });
+    assert.deepEqual((await usatOnly('0.02')).map((r) => r.ok), [true]);
+    const short = await usatOnly('0.01');
+    assert.deepEqual(short.map((r) => r.ok), [true, false]);
+    assert.match(short[1].detail, /asks 0\.02 USAT/);
+  });
+
+  it('holds it to a USDC offer the entry does not list, since buy would take that one', async () => {
+    const cheapUsat = { ...usat, maxAmountRequired: '1000' };
+    const usdcOnly = await checkRegistry(added, {
+      read: () => payDoc({ assets: 'USDC', body: pay('0.001') }),
+      request: async () => challenge(usdc, cheapUsat),
+    });
+    assert.deepEqual(usdcOnly.map((r) => r.ok), [true, false]);
+    assert.match(usdcOnly[1].detail, /asks 0\.01 USDC/);
+    const usatListed = await checkRegistry(added, {
+      read: () => payDoc({ assets: 'USAT', body: pay('0.001') }),
+      request: async () => challenge(usdc, cheapUsat),
+    });
+    assert.deepEqual(usatListed.map((r) => r.ok), [true, false]);
+    assert.match(usatListed[1].detail, /asks 0\.01 USDC/);
+  });
+
+  it('fails an example that names a token the entry does not list, or the 402 does not offer', async () => {
+    const wrong = 'the example pays with `--token USAT`, and the 402 has no USAT offer that the entry lists';
+    const unlisted = await checkRegistry(added, {
+      read: () => payDoc({ assets: 'USDC', body: pay('1', "--token USAT 'https://api.example.com/rates'") }),
+      request: async () => challenge(usdc, usat),
+    });
+    assert.deepEqual(unlisted.map((r) => [r.ok, r.detail]), [
+      [true, 'USDC: the 402 asks 0.01 on Celo and buy can pay it'],
+      [false, wrong],
+    ]);
+    const unoffered = await check(pay('1', "--token usat 'https://api.example.com/rates'"), usdc);
+    assert.deepEqual(unoffered.filter((r) => !r.ok).map((r) => r.detail), [
+      'USAT: the 402 has no payable Celo offer in this token',
+      wrong,
+    ]);
+  });
+
+  it('reports one failure for the same cap written twice', () => {
+    const offers = [{ symbol: 'USDC', price: '0.01' }];
+    assert.equal(capProblems([{ cap: '0.001' }, { cap: '0.001' }], offers).length, 1);
+    assert.equal(capProblems([{ cap: '1', token: 'USDT' }, { cap: '2', token: 'USDT' }], offers).length, 1);
+    assert.deepEqual(capProblems([{ cap: '0.001' }], []), []);
+  });
+
+  describe('exampleCaps', () => {
+    const url = new URL('https://api.example.com/rates');
+    const caps = (body) => exampleCaps(body, url);
+
+    it('reads the cap of a buy curl example for service_url, with its query', () => {
+      assert.deepEqual(caps("buy curl --max-amount 0.01 'https://api.example.com/rates?pair=usd-ngn'"), [
+        { cap: '0.01', token: undefined },
+      ]);
+      assert.deepEqual(caps('npx --yes @celo/buy curl --max-amount=0.5 https://api.example.com/rates'), [
+        { cap: '0.5', token: undefined },
+      ]);
+    });
+
+    it('reads a command that continues over several lines, and its --token', () => {
+      const body = "buy curl --token usat --max-amount 0.01 -X POST \\\n  -d '{}' \\\n  'https://api.example.com/rates'";
+      assert.deepEqual(caps(body), [{ cap: '0.01', token: 'USAT' }]);
+    });
+
+    it('leaves alone a placeholder, another route, another origin and a quote', () => {
+      assert.deepEqual(caps('buy curl --max-amount <quoted amount> https://api.example.com/rates'), []);
+      assert.deepEqual(caps('buy curl --max-amount 0.001 https://api.example.com/other'), []);
+      assert.deepEqual(caps('buy curl --max-amount 0.001 https://api.example.org/rates'), []);
+      assert.deepEqual(caps('buy quote https://api.example.com/rates\nThe cap is --max-amount 0.001.'), []);
+      assert.deepEqual(caps('buy curl --max-amount 0.001 not-a-url'), []);
+      assert.deepEqual(caps('Pass --max-amount 0.001 when you pay https://api.example.com/rates today.'), []);
+    });
+  });
+});
+
+describe('the scheduled run over every entry', () => {
+  it('lists every <org>/<name> that holds a PAY.md, in order, and nothing else', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'registry-'));
+    for (const fqn of ['zed/one', 'late/seller', 'late/another', 'empty/dir', 'Bad_Org/x']) {
+      mkdirSync(join(dir, 'providers', fqn), { recursive: true });
+      if (fqn !== 'empty/dir') writeFileSync(join(dir, 'providers', fqn, 'PAY.md'), payDoc({ fqn }));
+    }
+    writeFileSync(join(dir, 'providers', 'README.md'), 'not an entry');
+    assert.deepEqual(listedEntries(dir), [
+      { kind: 'listed', fqn: 'late/another', org: 'late' },
+      { kind: 'listed', fqn: 'late/seller', org: 'late' },
+      { kind: 'listed', fqn: 'zed/one', org: 'zed' },
+    ]);
+  });
+
+  it('checks a listed entry as it stands: no experimental stage is asked of it', async () => {
+    const results = await checkRegistry([{ kind: 'listed', fqn: 'late/seller', org: 'late' }], {
+      read: () => payDoc({ extra: '', notice: 'A reviewed listing.' }),
+      request: async () => challenge(usdc, usat),
+    });
+    assert.deepEqual(results.map((r) => r.ok), [true, true]);
+  });
+
+  it('reports a listed entry whose price moved above its example', async () => {
+    const results = await checkRegistry([{ kind: 'listed', fqn: 'late/seller', org: 'late' }], {
+      read: () => payDoc({ body: "buy curl --max-amount 0.001 'https://api.example.com/rates'" }),
+      request: async () => challenge(usdc, usat),
+    });
+    assert.equal(results.filter((r) => !r.ok).length, 1);
+  });
+
+  describe('a seller that gives no 402', () => {
+    const listed = [{ kind: 'listed', fqn: 'late/seller', org: 'late' }];
+    const run = (answers, options = {}) => {
+      const calls = { requests: 0, pauses: [] };
+      const results = checkRegistry(listed, {
+        read: () => payDoc({ extra: '', notice: 'A reviewed listing.' }),
+        request: async () => answers[Math.min(calls.requests++, answers.length - 1)],
+        pause: async (ms) => calls.pauses.push(ms),
+        ...options,
+      });
+      return results.then((rows) => ({ rows, calls }));
+    };
+    const down = { status: 503, body: 'down' };
+
+    it('is asked once more by the scheduled run, and passes when the second answer is a 402', async () => {
+      const { rows, calls } = await run([down, challenge(usdc, usat)], { retries: 1 });
+      assert.deepEqual(rows.map((r) => r.ok), [true, true]);
+      assert.equal(calls.requests, 2);
+      assert.deepEqual(calls.pauses, [30_000]);
+    });
+
+    it('still fails when the second answer is no better, and says it asked twice', async () => {
+      const { rows, calls } = await run([down], { retries: 1 });
+      assert.deepEqual(rows.map((r) => [r.ok, r.detail]), [
+        [false, 'USDC: returned 503 to an unpaid request, expected 402, asked 2 times'],
+        [false, 'USAT: returned 503 to an unpaid request, expected 402, asked 2 times'],
+      ]);
+      assert.equal(calls.requests, 2);
+    });
+
+    it('is asked once when the network fails with an error, then again', async () => {
+      const { rows, calls } = await run([{ error: 'the request timed out' }, challenge(usdc, usat)], { retries: 1 });
+      assert.deepEqual(rows.map((r) => r.ok), [true, true]);
+      assert.equal(calls.requests, 2);
+    });
+
+    it('is asked once on a pull request, where the seller is there to fix it', async () => {
+      const { rows, calls } = await run([down, challenge(usdc, usat)]);
+      assert.deepEqual(rows.map((r) => r.detail), [
+        'USDC: returned 503 to an unpaid request, expected 402',
+        'USAT: returned 503 to an unpaid request, expected 402',
+      ]);
+      assert.equal(calls.requests, 1);
+      assert.deepEqual(calls.pauses, []);
+    });
+
+    it('does not ask again when the 402 was read and a listed token is missing', async () => {
+      const { rows, calls } = await run([challenge(usdc)], { retries: 1 });
+      assert.deepEqual(rows.map((r) => [r.ok, r.detail]), [
+        [true, 'USDC: the 402 asks 0.01 on Celo and buy can pay it'],
+        [false, 'USAT: the 402 has no payable Celo offer in this token'],
+      ]);
+      assert.equal(calls.requests, 1);
+    });
+  });
+
+  it('quotes at most ten entries for a pull request, and all of them when told to', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ kind: 'listed', fqn: `late/seller-${i}`, org: 'late' }));
+    const options = { read: (fqn) => payDoc({ fqn }), request: async () => challenge(usdc, usat) };
+    const capped = await checkRegistry(many, options);
+    assert.equal(capped.filter((r) => !r.ok).length, 2);
+    const all = await checkRegistry(many, { ...options, limit: Infinity });
+    assert.equal(all.filter((r) => !r.ok).length, 0);
+    assert.equal(all.length, 24);
   });
 });
 
