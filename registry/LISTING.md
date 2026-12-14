@@ -60,7 +60,7 @@ wallet. Terms and support: <URL>. Contact: <how a buyer reaches you>.
 |---|---|---|---|
 | `GET /your-route` | <one line> | <amount and token> | <parameters> |
 
-Data from: <your own data, or each upstream source and that its terms allow reselling it>.
+Data from: <your own data, or each upstream source with a link to its terms>.
 
 ## Buying it
 
@@ -94,8 +94,9 @@ Title: `list <org>/<name>`. In the description, answer these, since a maintainer
 - **Operator:** who runs the service, and a contact.
 - **Terms and support:** the URL of the page that says where a buyer goes when a paid call
   fails or needs a refund.
-- **Where the data comes from:** your own, or each upstream source with a link to its terms,
-  and whether those terms allow reselling.
+- **Where the data comes from:** your own, or each upstream source with a link to its terms.
+  You are responsible for having the right to sell it. We don't ask for proof of an
+  upstream's consent, and we pause the listing if the upstream provider objects.
 - **Facilitator:** the Celo facilitator (`https://api.x402.celo.org`) or which one you use.
 - **ERC-8004 agent id on Celo**, if you have one.
 
