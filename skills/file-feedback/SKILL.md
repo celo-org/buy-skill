@@ -21,9 +21,9 @@ about that.
   posted from their GitHub account, is public forever, and is indexed by search engines.
 - Never file from a session where the user cannot answer. If you cannot ask, print the
   drafted issue and stop.
-- Never include a poll URL. `https://usebuy.ai/gcloud/vm/<token>` is a bearer capability:
+- Never include a poll URL. `https://usebuy.ai/google/vm/<token>` is a bearer capability:
   **anyone holding that URL can read the user's result and renew the lease at the user's
-  expense.** Write `https://usebuy.ai/gcloud/vm/<redacted>` instead.
+  expense.** Write `https://usebuy.ai/google/vm/<redacted>` instead.
 - Never paste a saved response file from the `tee` pattern verbatim. It contains the poll
   URL. Quote the one field that matters.
 - Never include a private key, seed phrase, keychain output, SSH private key, or any Self
@@ -46,7 +46,7 @@ about that.
 |---|---|---|
 | Private key, seed phrase, mnemonic | Never | Nothing replaces it. It is never evidence. |
 | OS keychain contents, or a `security` / `secret-tool` dump | Never | Report the error only. |
-| Poll URL `https://usebuy.ai/gcloud/vm/<token>` | Never | `https://usebuy.ai/gcloud/vm/<redacted>`. Say the token was 40+ characters if length is the bug. |
+| Poll URL `https://usebuy.ai/google/vm/<token>` | Never | `https://usebuy.ai/google/vm/<redacted>`. Say the token was 40+ characters if length is the bug. |
 | A saved response file, pasted whole | Never | Quote `instance`, `expiresAt`, or the error field alone. |
 | SSH private key (`~/.ssh/id_*` with no `.pub`) | Never | The public key is also unnecessary; say "an ed25519 public key". |
 | Self proof payload, nullifier, QR contents, ID or passport images | Never | Report the user-visible message, e.g. "proof could not be verified". |
@@ -56,7 +56,7 @@ about that.
 | Transaction hash (`0x` + 64 hex) | Yes | Already public on Celoscan. The single most useful field in the report. |
 | Correlation ID | Yes | Copy it verbatim; it is how a maintainer finds the server-side trace. |
 | HTTP status and error code or string | Yes | Verbatim. |
-| Route and `machineType` | Yes | `POST /gcloud/vm`, `e2-micro`. |
+| Route and `machineType` | Yes | `POST /google/vm`, `e2-micro`. |
 | Request body with `script` / `sshKey` elided | Yes | `{"script":"<elided, 312 bytes>","machineType":"e2-micro"}`. |
 | `@celo/buy` version, Node version, OS and arch | Yes | See the environment block below. |
 | MCP client name and version | Yes | e.g. "Claude Code 2.x". |
@@ -72,7 +72,7 @@ Once the body is drafted, run a backstop scan over it before showing it to the u
 
 ```sh
 grep -nEi \
-  -e 'usebuy\.ai/gcloud/vm/[A-Za-z0-9_.-]{8,}' \
+  -e 'usebuy\.ai/(google|gcloud)/vm/[A-Za-z0-9_.-]{8,}' \
   -e '0x[0-9a-fA-F]{40}([^0-9a-fA-F]|$)' \
   -e '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' \
   -e 'BEGIN [A-Z ]*PRIVATE KEY' \
@@ -235,7 +235,7 @@ Buy an e2-micro VM to run a one-line script.
 Maybe — the response was lost, or said settle_uncertain.
 BODY
   gh issue create -R celo-org/buy-skill \
-    --title '[payment] 500 settle_uncertain on POST /gcloud/vm' \
+    --title '[payment] 500 settle_uncertain on POST /google/vm' \
     --body-file "$body_file" \
     --label bug
   status=$?
@@ -261,7 +261,7 @@ send `body` alongside `template` and assume it lands — write each field by id:
 ```text
 https://github.com/celo-org/buy-skill/issues/new
   ?template=payment-problem.yml
-  &title=%5Bpayment%5D%20500%20settle_uncertain%20on%20POST%20%2Fgcloud%2Fvm
+  &title=%5Bpayment%5D%20500%20settle_uncertain%20on%20POST%20%2Fgoogle%2Fvm
   &goal=Buy%20an%20e2-micro%20VM%20to%20run%20one%20script
   &error=500%20settle_uncertain%0Acorrelation%3A%20abc123
 ```
