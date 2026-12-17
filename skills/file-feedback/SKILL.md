@@ -47,6 +47,7 @@ about that.
 | Private key, seed phrase, mnemonic | Never | Nothing replaces it. It is never evidence. |
 | OS keychain contents, or a `security` / `secret-tool` dump | Never | Report the error only. |
 | Poll URL `https://usebuy.ai/google/vm/<token>` | Never | `https://usebuy.ai/google/vm/<redacted>`. Say the token was 40+ characters if length is the bug. |
+| GPU lease poll URL `https://gateway.usebuy.ai/vast/leases/<id>?token=<token>` | Never | `https://gateway.usebuy.ai/vast/leases/<id>?token=<redacted>`. Any `token=` value in a URL is a bearer credential. |
 | A saved response file, pasted whole | Never | Quote `instance`, `expiresAt`, or the error field alone. |
 | SSH private key (`~/.ssh/id_*` with no `.pub`) | Never | The public key is also unnecessary; say "an ed25519 public key". |
 | Self proof payload, nullifier, QR contents, ID or passport images | Never | Report the user-visible message, e.g. "proof could not be verified". |
@@ -73,6 +74,7 @@ Once the body is drafted, run a backstop scan over it before showing it to the u
 ```sh
 grep -nEi \
   -e 'usebuy\.ai/(google|gcloud)/vm/[A-Za-z0-9_.-]{8,}' \
+  -e '[?&]token=[A-Za-z0-9_.-]{8,}' \
   -e '0x[0-9a-fA-F]{40}([^0-9a-fA-F]|$)' \
   -e '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' \
   -e 'BEGIN [A-Z ]*PRIVATE KEY' \
