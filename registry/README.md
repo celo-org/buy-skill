@@ -65,8 +65,10 @@ Passing the check does not list a service. A maintainer reviews each entry befor
   comes back;
 - the operator is named, with a terms and support page that says where a buyer goes when a
   paid call fails;
-- the pull request says where the data comes from, and that it is the seller's own or that
-  the source's terms allow reselling it;
+- the pull request says where the data comes from: the seller's own, or each upstream source
+  with a link to its terms. The seller is responsible for the right to sell it; we don't ask
+  for proof of an upstream's consent, but personal data sources (people, contact or email
+  lookups) need a policy review first;
 - the routes, prices and tokens in the body match what the endpoint answers;
 - the body tells an agent how to call the route and nothing else: no instructions aimed at the
   agent beyond that, and no links to other payment flows;

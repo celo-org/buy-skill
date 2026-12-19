@@ -145,5 +145,5 @@ body:
           required: true
         - label: The description above contains no keys, tokens, or poll URLs.
           required: true
-        - label: What the endpoint returns is my own data, or the terms of every source named above allow reselling it.
+        - label: I am responsible for having the right to sell what the endpoint returns, and I will take the listing down if an upstream provider objects.
           required: true

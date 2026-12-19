@@ -314,11 +314,13 @@ export async function checkRequest({ title, body }, request = probe) {
   }
 
   if (FORM.dataSource in form) {
-    const confirmed = /- \[x\] What the endpoint returns is my own data/i.test(answer('checks'));
+    // The second wording is the form's checkbox before sellers took responsibility for
+    // their rights; requests filed with it still pass.
+    const confirmed = /- \[x\] (I am responsible for having the right to sell|What the endpoint returns is my own data)/i.test(answer('checks'));
     if (!answer('dataSource') || !confirmed) {
-      add(FAIL, 'Data rights', 'name the data source and tick the resale check');
+      add(FAIL, 'Data rights', 'name the data source and tick the data rights check');
     } else {
-      add(PASS, 'Data rights', 'answered; a maintainer still opens the terms links');
+      add(PASS, 'Data rights', 'answered; personal data sources still need a policy review');
     }
   }
 

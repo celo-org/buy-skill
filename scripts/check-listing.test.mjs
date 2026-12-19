@@ -410,6 +410,13 @@ describe('checkRequest', () => {
 
     const answered = issue({ [dataSource]: 'ExampleFX', Checks: '- [X] What the endpoint returns is my own data' });
     assert.equal((await levels(answered, v1(v1Offer())))['Data rights'], 'pass');
+
+    const current = '- [x] I am responsible for having the right to sell what the endpoint returns';
+    const ticked = issue({ [dataSource]: 'ExampleFX', Checks: current });
+    assert.equal((await levels(ticked, v1(v1Offer())))['Data rights'], 'pass');
+
+    const notTicked = issue({ [dataSource]: 'ExampleFX', Checks: current.replace('[x]', '[ ]') });
+    assert.equal((await levels(notTicked, v1(v1Offer())))['Data rights'], 'fail');
   });
 });
 
