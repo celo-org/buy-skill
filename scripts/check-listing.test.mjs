@@ -413,7 +413,10 @@ describe('checkRequest', () => {
 
     const current = '- [x] I am responsible for having the right to sell what the endpoint returns';
     const ticked = issue({ [dataSource]: 'ExampleFX', Checks: current });
-    assert.equal((await levels(ticked, v1(v1Offer())))['Data rights'], 'pass');
+    const report = await checkRequest({ title: '[list] Rates', body: ticked }, answering(v1(v1Offer())));
+    const rights = report.results.find((r) => r.name === 'Data rights');
+    assert.equal(rights.level, 'pass');
+    assert.match(rights.detail, /people lookups and routes that take pictures or clips of people still need a policy review/);
 
     const notTicked = issue({ [dataSource]: 'ExampleFX', Checks: current.replace('[x]', '[ ]') });
     assert.equal((await levels(notTicked, v1(v1Offer())))['Data rights'], 'fail');

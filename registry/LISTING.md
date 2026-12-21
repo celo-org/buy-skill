@@ -95,8 +95,14 @@ Title: `list <org>/<name>`. In the description, answer these, since a maintainer
 - **Terms and support:** the URL of the page that says where a buyer goes when a paid call
   fails or needs a refund.
 - **Where the data comes from:** your own, or each upstream source with a link to its terms.
-  You are responsible for having the right to sell it. We don't ask for proof of an
-  upstream's consent, and we pause the listing if the upstream provider objects.
+  If you buy through a marketplace, name and link the marketplace, and name the model or
+  provider on each row; you don't need to link every provider behind it. You are responsible
+  for having the right to sell what you return. We don't ask for proof of an upstream's
+  consent, and we pause or remove the listing if an upstream provider objects.
+- **Personal data and pictures of people:** say so if a route looks up people, contacts or
+  emails, or takes pictures or clips that can show real people. These routes need a policy
+  review before listing, which takes longer. We don't list routes that make videos of
+  children: say in the entry that you don't allow it, and have the route refuse it.
 - **Facilitator:** the Celo facilitator (`https://api.x402.celo.org`) or which one you use.
 - **ERC-8004 agent id on Celo**, if you have one.
 

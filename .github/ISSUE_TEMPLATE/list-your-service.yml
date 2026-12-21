@@ -66,7 +66,7 @@ body:
     id: data-source
     attributes:
       label: Where the data comes from
-      description: If what the endpoint returns is built on another provider's data or API, name each one and link to its terms. Free and public APIs count too, since many do not allow commercial use. If it is your own data or your own computation, say so.
+      description: If what the endpoint returns is built on another provider's data or API, name each one and link to its terms. Free and public APIs count too. If you buy through a marketplace, name the marketplace. If it is your own data or your own computation, say so. Say if a route looks up people, contacts or emails, or takes pictures or clips that can show real people, since those need a policy review before listing. We don't list routes that make videos of children.
       placeholder: |
         e.g. Rates from ExampleFX (https://examplefx.com/terms), cached 60 seconds
     validations:
@@ -145,5 +145,5 @@ body:
           required: true
         - label: The description above contains no keys, tokens, or poll URLs.
           required: true
-        - label: I am responsible for having the right to sell what the endpoint returns, and I will take the listing down if an upstream provider objects.
+        - label: I am responsible for having the right to sell what the endpoint returns, and I will ask for the listing to be taken down if an upstream provider objects.
           required: true

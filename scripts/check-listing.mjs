@@ -320,7 +320,7 @@ export async function checkRequest({ title, body }, request = probe) {
     if (!answer('dataSource') || !confirmed) {
       add(FAIL, 'Data rights', 'name the data source and tick the data rights check');
     } else {
-      add(PASS, 'Data rights', 'answered; personal data sources still need a policy review');
+      add(PASS, 'Data rights', 'answered; people lookups and routes that take pictures or clips of people still need a policy review');
     }
   }
 
