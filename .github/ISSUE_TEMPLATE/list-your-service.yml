@@ -66,7 +66,7 @@ body:
     id: data-source
     attributes:
       label: Where the data comes from
-      description: If what the endpoint returns is built on another provider's data or API, name each one and link to its terms. Free and public APIs count too. If you buy through a marketplace, name the marketplace. If it is your own data or your own computation, say so. Say if a route looks up people, contacts or emails, or takes pictures or clips that can show real people, since those need a policy review before listing. We don't list routes that make videos of children.
+      description: If what the endpoint returns is built on another provider's data or API, name each one and link to its terms. Free and public APIs count too. If you buy through a marketplace, name the marketplace. If it is your own data or your own computation, say so. Say if a route looks up people, contacts or emails, or takes pictures or clips that can show real people, since those need a policy review before listing. We don't list routes that make videos from pictures or clips of children.
       placeholder: |
         e.g. Rates from ExampleFX (https://examplefx.com/terms), cached 60 seconds
     validations:

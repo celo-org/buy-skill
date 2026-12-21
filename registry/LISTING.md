@@ -101,8 +101,9 @@ Title: `list <org>/<name>`. In the description, answer these, since a maintainer
   consent, and we pause or remove the listing if an upstream provider objects.
 - **Personal data and pictures of people:** say so if a route looks up people, contacts or
   emails, or takes pictures or clips that can show real people. These routes need a policy
-  review before listing, which takes longer. We don't list routes that make videos of
-  children: say in the entry that you don't allow it, and have the route refuse it.
+  review before listing, which takes longer. We don't list routes that make videos from
+  pictures or clips of children: say in the entry that you don't allow it, and have the route
+  refuse it.
 - **Facilitator:** the Celo facilitator (`https://api.x402.celo.org`) or which one you use.
 - **ERC-8004 agent id on Celo**, if you have one.
 

@@ -71,7 +71,8 @@ Passing the check does not list a service. A maintainer reviews each entry befor
   each row names the model or provider behind it;
 - routes that look up people, contacts or emails, or take pictures or clips that can show real
   people, have had a policy review;
-- no route makes videos of children: the entry says it is not allowed and the route refuses it;
+- no route makes videos from pictures or clips of children: the entry says it is not allowed
+  and the route refuses it;
 - the routes, prices and tokens in the body match what the endpoint answers;
 - the body tells an agent how to call the route and nothing else: no instructions aimed at the
   agent beyond that, and no links to other payment flows;
