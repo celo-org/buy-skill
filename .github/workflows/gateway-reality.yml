@@ -63,3 +63,26 @@ jobs:
 
       - name: compare the skill with the live catalog
         run: node scripts/check-against-gateway.mjs
+
+  # Every gateway route a skill names must be one the gateway serves today.
+  # A route switched off for a price review, or a partner that is down, leaves
+  # the skill sending agents to a 404 or 503. This job is not a required check,
+  # so a gateway outage flags pull requests without blocking them; the daily
+  # run is what catches it when nobody touches this repository.
+  routes-available:
+    name: skill routes are available
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: node --test scripts/check-skill-routes.test.mjs
+
+      - name: check every route the skills name against the live catalog
+        run: node scripts/check-skill-routes.mjs
